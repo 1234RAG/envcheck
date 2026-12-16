@@ -36,3 +36,32 @@ def test_strict_mode_fails_on_extra_keys():
     assert is_valid is False
     assert "Validation FAILED:" in text
     assert "EXTRA   (1): DEBUG" in text
+
+
+def test_empty_files_edge_case(tmp_path: Path, capsys):
+    example = tmp_path / ".env.example"
+    env = tmp_path / ".env"
+    example.write_text("# Only comments here\n\n", encoding="utf-8")
+    env.write_text("", encoding="utf-8")
+
+    code = main(["--env", str(env), "--example", str(example)])
+    out = capsys.readouterr().out
+
+    assert code == 0
+    assert "OK: .env matches .env.example" in out
+
+
+def test_missing_file_bad_input(capsys):
+    code = main(["--env", "missing.env", "--example", "missing.example"])
+    err = capsys.readouterr().err
+
+    assert code == 2
+    assert "Error: File not found" in err
+
+
+def test_malformed_line_bad_input(tmp_path: Path):
+    bad_env = tmp_path / "bad.env"
+    bad_env.write_text("VALID_KEY=123\nINVALID_LINE_WITHOUT_EQUALS\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Invalid syntax"):
+        parse_env_file(str(bad_env))
